@@ -1,0 +1,37 @@
+name: APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Uji kompilasi (belum ada kunci tanda tangan)
+        if: env.KEYSTORE_B64 == ''
+        run: |
+          gradle --no-daemon assembleDebug
+          echo "::warning::Secret KEYSTORE_B64 belum diisi, jadi APK belum dirilis."
+      - name: Bangun APK
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.p12"
+          KEYSTORE_FILE="$RUNNER_TEMP/release.p12" BUILD_NUMBER=$GITHUB_RUN_NUMBER gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk workout-tracker.apk
+      - name: Terbitkan rilis
+        if: env.KEYSTORE_B64 != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" workout-tracker.apk --title "Workout Tracker 1.0.$GITHUB_RUN_NUMBER" --notes "Unduh workout-tracker.apk lalu buka untuk memasang."

@@ -1,0 +1,32 @@
+plugins { id 'com.android.application' }
+
+def keystore = System.getenv('KEYSTORE_FILE')
+def build = (System.getenv('BUILD_NUMBER') ?: '1') as Integer
+
+android {
+    namespace 'id.f3yzz.workout'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'id.f3yzz.workout'
+        minSdk 26
+        targetSdk 34
+        versionCode build
+        versionName "1.0.${build}"
+    }
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword 'android-release'
+                keyAlias 'workout'
+                keyPassword 'android-release'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystore) signingConfig signingConfigs.release
+        }
+    }
+}
